@@ -1,6 +1,5 @@
 "use strict";
 
-var url = require( "url" );
 var path = require( "path" );
 var inline = require( "./util" );
 
@@ -38,7 +37,23 @@ module.exports = function( options, callback )
 
     var rebase = function( src )
     {
-        var css = "url(\"" + ( inline.isRemotePath( src ) || inline.isRemotePath( settings.rebaseRelativeTo ) ? url.resolve( settings.rebaseRelativeTo, src ) : path.join( settings.rebaseRelativeTo, src ).replace( /\\/g, "/" ) ) + "\")";
+        var rebased;
+        if( inline.isRemotePath( src ) || inline.isRemotePath( settings.rebaseRelativeTo ) )
+        {
+            try
+            {
+                rebased = inline.resolveUrl( settings.rebaseRelativeTo, src );
+            }
+            catch( err )
+            {
+                return; // Leave URLs that can't be resolved as they are
+            }
+        }
+        else
+        {
+            rebased = path.join( settings.rebaseRelativeTo, src ).replace( /\\/g, "/" );
+        }
+        var css = "url(\"" + rebased + "\")";
         var re = new RegExp( "url\\(\\s?[\"']?(" + inline.escapeSpecialChars( src ) + ")[\"']?\\s?\\)", "g" );
         result = result.replace( re, () => css );
     };

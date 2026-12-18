@@ -667,6 +667,85 @@ describe( "css", function()
             }
         );
     } );
+
+    it( "should rebase local urls relative to a remote url", function( t, done )
+    {
+        inline.css( {
+                fileContent: "a{background:url(../img/a.png)}b{background:url(//cdn.example.com/b.png)}",
+                rebaseRelativeTo: "https://example.com/css/style.css",
+                images: false
+            },
+            function( err, result )
+            {
+                testEquality( err, result, "a{background:url(\"https://example.com/img/a.png\")}b{background:url(//cdn.example.com/b.png)}", done );
+            }
+        );
+    } );
+
+    it( "should keep rebased urls protocol-relative", function( t, done )
+    {
+        inline.css( {
+                fileContent: "a{background:url(../img/a.png)}",
+                rebaseRelativeTo: "//example.com/css/style.css",
+                images: false
+            },
+            function( err, result )
+            {
+                testEquality( err, result, "a{background:url(\"//example.com/img/a.png\")}", done );
+            }
+        );
+    } );
+
+    it( "should leave urls as-is when the remote url they are relative to is invalid", function( t, done )
+    {
+        var content = "a{background:url(img.png)}";
+
+        inline.css( {
+                fileContent: content,
+                rebaseRelativeTo: "https://exa mple.com/css/",
+                images: false
+            },
+            function( err, result )
+            {
+                testEquality( err, result, content, done );
+            }
+        );
+    } );
+} );
+
+describe( "invalid remote urls", function()
+{
+    var content = "<img src=\"http://[invalid/a.png\" />";
+
+    it( "should skip them when not strict", function( t, done )
+    {
+        inline.html( {
+                fileContent: content,
+                images: true,
+                relativeTo: "https://example.com/"
+            },
+            function( err, result )
+            {
+                testEquality( err, result, content, done );
+            }
+        );
+    } );
+
+    it( "should pass the error up when strict", function( t, done )
+    {
+        inline.html( {
+                fileContent: content,
+                images: true,
+                relativeTo: "https://example.com/",
+                strict: true
+            },
+            function( err )
+            {
+                assert.equal( err.code, "ERR_INVALID_URL" );
+                done();
+            }
+        );
+    } );
 } );
 
 describe( "util", function()
@@ -686,6 +765,33 @@ describe( "util", function()
             assert.equal( result, expected );
             assert.equal( str.match( regex ).length, 1 );
 
+        } );
+    } );
+
+    describe( "#resolveUrl", function()
+    {
+        it( "should resolve urls like url.resolve() did", function()
+        {
+            [
+                [ "https://example.com/css/", "../img/a.png", "https://example.com/img/a.png" ],
+                [ "https://example.com/css/style.css?v=1", "a.png?x=1&y=2", "https://example.com/css/a.png?x=1&y=2" ],
+                [ "https://example.com/css/", "/a.png", "https://example.com/a.png" ],
+                [ "https://example.com/css/", "https://other.com/a.png", "https://other.com/a.png" ],
+                [ "http://example.com/css/", "//other.com/a.png", "http://other.com/a.png" ],
+                [ "test/cases/", "https://other.com/a.png", "https://other.com/a.png" ],
+                [ "", "//other.com/a.png", "//other.com/a.png" ],
+                [ "//example.com/css/", "a.png", "//example.com/css/a.png" ],
+                [ "//example.com/css/", "https://other.com/a.png", "https://other.com/a.png" ]
+            ].forEach( function( testCase )
+            {
+                assert.equal( util.resolveUrl( testCase[ 0 ], testCase[ 1 ] ), testCase[ 2 ], testCase.join( " + " ) );
+            } );
+        } );
+
+        it( "should throw for urls that can't be parsed", function()
+        {
+            assert.throws( function() { util.resolveUrl( "https://exa mple.com/", "a.png" ); }, { code: "ERR_INVALID_URL" } );
+            assert.throws( function() { util.resolveUrl( "", "http://[invalid/a.png" ); }, { code: "ERR_INVALID_URL" } );
         } );
     } );
 
