@@ -27,13 +27,6 @@
   "engines": {
     "node": ">=20.19.0"
   },
-  "devDependencies": {
-    "fetch-mock": "^9.11.0",
-    "istanbul": "^0.4.5",
-    "mime-types": "^2.1.25",
-    "mocha": "^6.2.2",
-    "node-fetch": "^2.7.0"
-  },
   "dependencies": {
     "ansi-colors": "^4.1.1",
     "escape-goat": "^3.0.0",
@@ -42,9 +35,7 @@
     "valid-data-url": "^3.0.0"
   },
   "scripts": {
-    "test": "mocha test",
-    "coverage": "node ./node_modules/istanbul/lib/cli.js cover ./node_modules/mocha/bin/_mocha -- --ui bdd -R spec",
-    "lint": "eslint . --fix || true",
-    "format": "jscs . -x"
+    "test": "node --test test/spec.js",
+    "coverage": "node --test --experimental-test-coverage test/spec.js"
   }
 }

@@ -1,14 +1,40 @@
-/*eslint-env mocha */
-/*eslint no-unused-vars: [2, { "args": "none" }]*/
+var { describe, it, beforeEach, mock } = require( "node:test" );
 var assert = require( "assert" );
 var fs = require( "fs" );
-var path = require( "path" );
+var mime = require( "mime" );
 var inline = require( "../src/inline.js" );
 var util = require( "../src/util.js" );
-const fetchMock = require('fetch-mock');
-var mime = require( "mime-types" );
 
-fetchMock.config.overwriteRoutes = true;
+// Serve remote URLs from test/cases instead of the network. Fixtures point at
+// this repo's old name on raw.githubusercontent.com, and the "(http mocking)"
+// tests use example.com. Anything else is a 404.
+var remoteFixtures = [
+    /^https:\/\/raw\.githubusercontent\.com\/jrit\/html-resource-inline\/[^/]+\/test\/cases\/(.+)$/,
+    /^http:\/\/example\.com\/(.+)$/
+];
+
+mock.method( globalThis, "fetch", async function( uri )
+{
+    var file = remoteFixtures
+        .map( function( re ) { return re.exec( uri.replace( /\?.*/, "" ) ); } )
+        .filter( Boolean )
+        .map( function( match ) { return "test/cases/" + match[ 1 ]; } )[ 0 ];
+
+    if( !file || !fs.existsSync( file ) )
+    {
+        return new Response( null, { status: 404 } );
+    }
+
+    return new Response( fs.readFileSync( file ), {
+        status: 200,
+        headers: { "Content-Type": mime.getType( file ) || "application/octet-stream" }
+    } );
+} );
+
+beforeEach( function()
+{
+    globalThis.fetch.mock.resetCalls();
+} );
 
 function normalize( contents )
 {
@@ -59,11 +85,9 @@ function testEquality( err, result, expected, done )
 
 describe( "html", function()
 {
-    this.timeout( 5000 );
-
     describe( "links", function()
     {
-        it( "should inline local links", function( done )
+        it( "should inline local links", function( t, done )
         {
             var expected = readFile( "test/cases/css_out.html" );
 
@@ -78,7 +102,7 @@ describe( "html", function()
             );
         } );
 
-        it( "should inline remote links", function( done )
+        it( "should inline remote links", function( t, done )
         {
             var expected = readFile( "test/cases/css-remote_out.html" );
 
@@ -93,7 +117,7 @@ describe( "html", function()
             );
         } );
 
-        it( "should keep data: uris as-is", function( done )
+        it( "should keep data: uris as-is", function( t, done )
         {
             var expected = readFile( "test/cases/data-uri.html" );
 
@@ -107,7 +131,7 @@ describe( "html", function()
             );
         } );
 
-        it( "should inline remote links with no protocol", function( done )
+        it( "should inline remote links with no protocol", function( t, done )
         {
             var expected = readFile( "test/cases/css-remote-no-protocol_out.html" );
 
@@ -122,7 +146,7 @@ describe( "html", function()
             );
         } );
 
-        it( "should inline remote links relative to a url", function( done )
+        it( "should inline remote links relative to a url", function( t, done )
         {
             var expected = readFile( "test/cases/css-remote-relative-to-url_out.html" );
 
@@ -137,7 +161,7 @@ describe( "html", function()
             );
         } );
 
-        it( "should inline local and remote multiline links", function( done )
+        it( "should inline local and remote multiline links", function( t, done )
         {
             var expected = readFile( "test/cases/css-multiline_out.html" );
 
@@ -152,7 +176,7 @@ describe( "html", function()
             );
         } );
 
-        it( "should transform links", function( done )
+        it( "should transform links", function( t, done )
         {
             var expected = readFile( "test/cases/css-transform_out.html" );
 
@@ -171,7 +195,7 @@ describe( "html", function()
             );
         } );
 
-        it( "should rebase inline local links relative to", function( done )
+        it( "should rebase inline local links relative to", function( t, done )
         {
             var expected = readFile( "test/cases/css-rebase_out.html" );
 
@@ -191,7 +215,7 @@ describe( "html", function()
 
     describe( "scripts", function()
     {
-        it( "should inline scripts", function( done )
+        it( "should inline scripts", function( t, done )
         {
             var expected = readFile( "test/cases/script_out.html" );
 
@@ -206,7 +230,7 @@ describe( "html", function()
             );
         } );
 
-        it( "should inline multiline scripts", function( done )
+        it( "should inline multiline scripts", function( t, done )
         {
             var expected = readFile( "test/cases/script-multiline_out.html" );
 
@@ -221,7 +245,7 @@ describe( "html", function()
             );
         } );
 
-        it( "should transform scripts", function( done )
+        it( "should transform scripts", function( t, done )
         {
             var expected = readFile( "test/cases/script-transform_out.html" );
 
@@ -243,7 +267,7 @@ describe( "html", function()
 
     describe( "images", function()
     {
-        it( "should inline local images", function( done )
+        it( "should inline local images", function( t, done )
         {
             var expected = readFile( "test/cases/img_out.html" );
 
@@ -259,7 +283,7 @@ describe( "html", function()
             );
         } );
 
-        it( "should inline remote images", function( done )
+        it( "should inline remote images", function( t, done )
         {
             var expected = readFile( "test/cases/img-remote_out.html" );
 
@@ -275,7 +299,7 @@ describe( "html", function()
             );
         } );
 
-        it( "should inline images in one line", function( done )
+        it( "should inline images in one line", function( t, done )
         {
             var expected = readFile( "test/cases/img-singleline_out.html" );
 
@@ -291,7 +315,7 @@ describe( "html", function()
             );
         } );
 
-        it( "should include based on size", function( done )
+        it( "should include based on size", function( t, done )
         {
             var expected = readFile( "test/cases/img-opt-out_out.html" );
 
@@ -307,7 +331,7 @@ describe( "html", function()
             );
         } );
 
-        it( "should exclude based on size", function( done )
+        it( "should exclude based on size", function( t, done )
         {
             var expected = readFile( "test/cases/img-too-large_out.html" );
 
@@ -326,7 +350,7 @@ describe( "html", function()
 
     describe( "svgs", function()
     {
-        it( "should inline local svgs", function( done )
+        it( "should inline local svgs", function( t, done )
         {
             var expected = readFile( "test/cases/svg/svg_out.html" );
 
@@ -342,7 +366,7 @@ describe( "html", function()
             );
         } );
 
-        it( "should include based on size", function( done )
+        it( "should include based on size", function( t, done )
         {
             var expected = readFile( "test/cases/svg/svg-opt-out_out.html" );
 
@@ -358,7 +382,7 @@ describe( "html", function()
             );
         } );
 
-        it( "should exclude based on size", function( done )
+        it( "should exclude based on size", function( t, done )
         {
             var expected = readFile( "test/cases/svg/svg-too-large_out.html" );
 
@@ -375,7 +399,7 @@ describe( "html", function()
         } );
     } );
 
-    it( "should inline based on inlineAttribute", function( done )
+    it( "should inline based on inlineAttribute", function( t, done )
     {
         var expected = readFile( "test/cases/img-opt-in_out.html" );
 
@@ -391,7 +415,7 @@ describe( "html", function()
         );
     } );
 
-    it( "should exclude based on inlineAttribute", function( done )
+    it( "should exclude based on inlineAttribute", function( t, done )
     {
         var expected = readFile( "test/cases/img-opt-out_out.html" );
 
@@ -407,7 +431,7 @@ describe( "html", function()
         );
     } );
 
-    it( "should pass HTTP errors up through callbacks when strict", function( done )
+    it( "should pass HTTP errors up through callbacks when strict", function( t, done )
     {
         inline.html( {
                 fileContent: readFile( "test/cases/404.html" ),
@@ -417,12 +441,13 @@ describe( "html", function()
             function( err, result )
             {
                 assert.equal( err.message, "https://raw.githubusercontent.com/not-a-file.css returned http 404" );
+                assert.equal( globalThis.fetch.mock.callCount(), 1 );
                 done();
             }
         );
     } );
 
-    it( "should pass missing file errors up through callbacks when strict", function( done )
+    it( "should pass missing file errors up through callbacks when strict", function( t, done )
     {
         var expected = readFile( "test/cases/missing-file.html" );
 
@@ -440,7 +465,7 @@ describe( "html", function()
         );
     } );
 
-    it( "should console.warn HTTP errors when not strict", function( done )
+    it( "should console.warn HTTP errors when not strict", function( t, done )
     {
         var expected = readFile( "test/cases/404.html" );
 
@@ -457,7 +482,7 @@ describe( "html", function()
         );
     } );
 
-    it( "should console.warn missing file errors when not strict", function( done )
+    it( "should console.warn missing file errors when not strict", function( t, done )
     {
         inline.html( {
                 fileContent: readFile( "test/cases/missing-file.html" ),
@@ -471,7 +496,7 @@ describe( "html", function()
         );
     } );
 
-    it( "should properly escape regex vars before calling replace()", function( done )
+    it( "should properly escape regex vars before calling replace()", function( t, done )
     {
         inline.html( {
                 fileContent: readFile( "test/cases/script-regex-escape.html" ),
@@ -489,32 +514,7 @@ describe( "html", function()
     {
         var baseUrl = "http://example.com/";
 
-        beforeEach( function()
-        {
-            fetchMock.mock('*', (url, opts) => {
-                assert.equal( url.indexOf( baseUrl ), 0 );
-
-                var relativePath = url.slice(baseUrl.length).replace(/\?.*/, "");
-                var headers = {
-                    "Content-Type": mime.contentType(path.extname(relativePath)) || "application/octet-stream"
-                };
-
-                var content =  fs.readFileSync("test/cases/" + relativePath);
-
-                return {
-                    status: 200,
-                    headers: headers,
-                    body:  content
-                };
-            }, { sendAsJson: false });
-        } );
-
-        afterEach( function()
-        {
-            fetchMock.restore();
-        } );
-
-        it( "should not try to inline empty links", function( done )
+        it( "should not try to inline empty links", function( t, done )
         {
             const content = '<link href="" rel="stylesheet" />';
 
@@ -530,7 +530,7 @@ describe( "html", function()
             );
         } );
 
-        it( "should not try to inline a link that starts with #", function( done )
+        it( "should not try to inline a link that starts with #", function( t, done )
         {
             const content = '<link href="#" rel="stylesheet" /><link href="#aaa" rel="stylesheet" />'
               + '<img src="#" /><img src="#aaa" />'
@@ -547,7 +547,7 @@ describe( "html", function()
             );
         } );
 
-        it( "should use the base url (relativeTo) to resolve image URLs", function( done )
+        it( "should use the base url (relativeTo) to resolve image URLs", function( t, done )
         {
             var expected = readFile( "test/cases/img_out.html" );
             inline.html( {
@@ -560,34 +560,23 @@ describe( "html", function()
             } );
         } );
 
-        it( "should unescape HTML entities when extracting URLs from attributes", function( done )
+        it( "should unescape HTML entities when extracting URLs from attributes", function( t, done )
         {
-            fetchMock.mock('*', (url, opts) => {
-                assert( !/&\w+;/.test( url ) );
-
-                return new Response(null, {
-                    status: 200,
-                });
-            });
-
             inline.html( {
                 fileContent: "<img src=\"assets/icon.png?a=b&amp;c='d'\" /><img src=\"assets/icon.png?a=b&amp;c='d'&amp;&amp;\">",
                 relativeTo: baseUrl,
                 images: true
-            }, done );
+            }, function( err )
+            {
+                var uris = globalThis.fetch.mock.calls.map( function( call ) { return call.arguments[ 0 ]; } );
+                assert.equal( uris.length, 2 );
+                uris.forEach( function( uri ) { assert( !/&\w+;/.test( uri ), uri ); } );
+                done( err );
+            } );
         } );
 
-        it( "should understand the spaces to the sides of = when parsing attributes", function( done )
+        it( "should understand the spaces to the sides of = when parsing attributes", function( t, done )
         {
-            var count = 0;
-
-            fetchMock.mock('*', (url, opts) => {
-                count++
-
-                return new Response(null, {
-                    status: 200,
-                });
-            });
             inline.html( {
                 fileContent: "<img src = \"assets/icon.png\">" +
                     "<script src =\"assets/export.js\"></script>" +
@@ -599,12 +588,12 @@ describe( "html", function()
                 images: true
             }, function()
             {
-                assert.equal( count, 4 );
+                assert.equal( globalThis.fetch.mock.callCount(), 4 );
                 done();
             } );
         } );
 
-        it( "should apply the requestResource option", function( done )
+        it( "should apply the requestResource option", function( t, done )
         {
             var uris = []
             inline.html( {
@@ -631,9 +620,7 @@ describe( "html", function()
 
 describe( "css", function()
 {
-    this.timeout( 5000 );
-
-    it( "should inline local urls", function( done )
+    it( "should inline local urls", function( t, done )
     {
         var expected = readFile( "test/cases/css_out.css" );
 
@@ -649,7 +636,7 @@ describe( "css", function()
         );
     } );
 
-    it( "should inline remote urls", function( done )
+    it( "should inline remote urls", function( t, done )
     {
         var expected = readFile( "test/cases/css-remote_out.css" );
 
@@ -665,7 +652,7 @@ describe( "css", function()
         );
     } );
 
-    it( "should rebase local urls", function( done )
+    it( "should rebase local urls", function( t, done )
     {
         var expected = readFile( "test/cases/css-rebase_out.css" );
 
