@@ -1,7 +1,6 @@
 "use strict";
 
 var path = require( "path" );
-var url = require( "url" );
 var fs = require( "fs" );
 var colors = require( "ansi-colors" );
 var mime = require( 'mime' );
@@ -45,6 +44,29 @@ util.escapeSpecialChars = function( str )
 util.isRemotePath = function( url )
 {
     return /^'?https?:\/\/|^\/\//.test( url );
+};
+
+/**
+ * Resolve src against base with the WHATWG URL API, which needs an absolute
+ * base: a base that isn't a URL is ignored, like url.resolve() did, and
+ * protocol-relative URLs borrow https: and stay protocol-relative.
+ *
+ * @param  {String} base - URL or local path that src is relative to
+ * @param  {String} src - URL to resolve
+ * @return {String} resolved URL
+ */
+util.resolveUrl = function( base, src )
+{
+    var baseIsUrl = /^https?:\/\//i.test( base );
+    var baseIsProtocolRelative = /^\/\//.test( base );
+    var srcHasScheme = /^[a-z][a-z\d+.-]*:/i.test( src );
+    var protocolRelative = !srcHasScheme && !baseIsUrl && ( /^\/\//.test( src ) || baseIsProtocolRelative );
+    var resolved = new URL(
+        /^\/\//.test( src ) && !baseIsUrl ? "https:" + src : src,
+        baseIsUrl ? base : baseIsProtocolRelative ? "https:" + base : undefined
+    ).href;
+
+    return protocolRelative ? resolved.replace( /^https:/, "" ) : resolved;
 };
 
 util.isBase64Path = function( url )
@@ -135,6 +157,19 @@ function getRemote( uri, settings, callback, toDataUri )
     requestResource( requestOptions, callback );
 }
 
+function getResolvedRemote( base, src, settings, callback, toDataUri )
+{
+    try
+    {
+        var uri = util.resolveUrl( base, src );
+    }
+    catch( err )
+    {
+        return callback( err );
+    }
+    getRemote( uri, settings, callback, toDataUri );
+}
+
 util.getInlineFilePath = function( src, relativeTo )
 {
     src = src.replace( /^\//, "" );
@@ -150,7 +185,7 @@ util.getTextReplacement = function( src, settings, callback )
 {
     if( util.isRemotePath( settings.relativeTo ) || util.isRemotePath( src ) )
     {
-        getRemote( url.resolve( settings.relativeTo, src ), settings, callback );
+        getResolvedRemote( settings.relativeTo, src, settings, callback );
     }
     else if( util.isRemotePath( src ) )
     {
@@ -178,7 +213,7 @@ util.getFileReplacement = function( src, settings, callback )
     }
     else if( util.isRemotePath( settings.relativeTo ) )
     {
-        getRemote( url.resolve( settings.relativeTo, src ), settings, callback, true );
+        getResolvedRemote( settings.relativeTo, src, settings, callback, true );
     }
     else if( util.isRemotePath( src ) )
     {
