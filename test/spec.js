@@ -416,7 +416,7 @@ describe( "html", function()
             },
             function( err, result )
             {
-                assert.equal( err.message, "https://raw.githubusercontent.com/not-a-file.css returned http 400" );
+                assert.equal( err.message, "https://raw.githubusercontent.com/not-a-file.css returned http 404" );
                 done();
             }
         );

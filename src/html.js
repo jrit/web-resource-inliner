@@ -169,7 +169,7 @@ module.exports = function( options, callback )
             },{ normalizeWhitespace: true } );
             var parser = new htmlparser.Parser( handler, { xmlMode: true } );
             parser.write( content.toString() );
-            parser.done();
+            parser.end();
         } );
     };
 
