@@ -31,7 +31,8 @@
     "fetch-mock": "^9.11.0",
     "istanbul": "^0.4.5",
     "mime-types": "^2.1.25",
-    "mocha": "^6.2.2"
+    "mocha": "^6.2.2",
+    "node-fetch": "^2.7.0"
   },
   "dependencies": {
     "ansi-colors": "^4.1.1",
