@@ -38,11 +38,30 @@ For a number of usage examples, see ./test/spec.js and the associated test.* and
 
 ## Methods
 
-#### html( options, callback )
-Expects options.fileContent to be HTML and creates a new HTML document. `callback` will be called on completion or error with arguments `( error, result )`.
+#### html( options )
+Expects options.fileContent to be HTML and creates a new HTML document.
 
-#### css( options, callback )
-Expects options.fileContent to be CSS and creates a new CSS document. `callback` will be called on completion or error with arguments `( error, result )`.
+#### css( options )
+Expects options.fileContent to be CSS and creates a new CSS document.
+
+Both return a promise that resolves to an object with:
+
+- `content`, the inlined HTML or CSS
+- `files`, an array with the absolute paths of the local files that were inlined. Remote resources and files that were skipped, like missing or too large ones, are not included.
+
+```js
+const { content, files } = await html({ fileContent, relativeTo });
+```
+
+Before deleting any of the `files`, note that they might still be used elsewhere, for example in a link to an image that was also inlined.
+
+#### Using a callback
+
+You can also pass a callback as the second argument, it will be called on completion or error with arguments `( error, content, files )`. No promise is returned in this case.
+
+```js
+html({ fileContent, relativeTo }, (error, content, files) => {});
+```
 
 
 ## Options

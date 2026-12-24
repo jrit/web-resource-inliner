@@ -17,8 +17,7 @@ export default function html( options, callback )
 {
     const settings = Object.assign( {}, inline.defaults, options );
 
-    inlineHtml( settings, inline.createLoader( settings ) )
-        .then( ( result ) => callback( null, result ), ( error ) => callback( error, settings.fileContent ) );
+    return inline.handleResult( inlineHtml( settings, inline.createLoader( settings ) ), settings, callback );
 }
 
 async function inlineHtml( settings, load )
@@ -67,7 +66,8 @@ async function inlineHtml( settings, load )
         return {
             start,
             end: closeRegex.lastIndex,
-            text: `${ openTag( "script", tag ) }>\n${ escapeScriptEnd( script.toString() ) }\n</script>`
+            text: `${ openTag( "script", tag ) }>\n${ escapeScriptEnd( script.toString() ) }\n</script>`,
+            files: inline.getLocalFiles( src, settings )
         };
     };
 
@@ -90,11 +90,16 @@ async function inlineHtml( settings, load )
             rebaseRelativeTo: inline.isRemotePath( src ) && !inline.isRemotePath( settings.relativeTo ) ? src : path.relative( settings.relativeTo, settings.rebaseRelativeTo || path.join( settings.relativeTo, src, ".." + path.sep ) )
         } ), load );
 
-        const escaped = escapeScriptEnd( css )
+        const escaped = escapeScriptEnd( css.content )
             .replace( /<\/(?=style)/gi, "<\\/" ) // Would close the <style> tag
             .replace( /\/\*[\s]*--[\s]*>*/gm, "/* - ->" );
 
-        return { start, end, text: `${ openTag( "style", tag ) }>\n${ escaped }\n</style>` };
+        return {
+            start,
+            end,
+            text: `${ openTag( "style", tag ) }>\n${ escaped }\n</style>`,
+            files: [ ...inline.getLocalFiles( src, settings ), ...css.files ]
+        };
     };
 
     const replaceImg = async ( tag, start, end ) =>
@@ -109,7 +114,12 @@ async function inlineHtml( settings, load )
         // Remote servers control the MIME type, so it can contain anything
         const escaped = String( datauri ).replace( /"/g, "&quot;" ).replace( /</g, "&lt;" );
 
-        return { start, end, text: `${ openTag( "img", tag ) } src="${ escaped }" />` };
+        return {
+            start,
+            end,
+            text: `${ openTag( "img", tag ) } src="${ escaped }" />`,
+            files: inline.getLocalFiles( src, settings )
+        };
     };
 
     const replaceUse = async ( tag, start, end ) =>
@@ -133,7 +143,12 @@ async function inlineHtml( settings, load )
         }
 
         const element = htmlparser.DomUtils.getElements( { id: htmlUnescape( href[ 3 ] ).trim() }, svgs.get( src ) )[ 0 ];
-        return element ? { start, end, text: htmlparser.DomUtils.getInnerHTML( element ) } : null;
+        return element ? {
+            start,
+            end,
+            text: htmlparser.DomUtils.getInnerHTML( element ),
+            files: inline.getLocalFiles( src, settings )
+        } : null;
     };
 
     replaceTags( scriptRegex, settings.scripts, replaceScript );

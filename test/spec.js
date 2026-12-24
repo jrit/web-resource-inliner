@@ -1,6 +1,7 @@
 import { describe, it, beforeEach, mock } from "node:test";
 import assert from "node:assert";
 import fs from "node:fs";
+import path from "node:path";
 import mime from "mime";
 import inline, { html, css } from "../src/inline.js";
 import util from "../src/util.js";
@@ -968,6 +969,83 @@ describe( "invalid remote urls", function()
                 done();
             }
         );
+    } );
+} );
+
+describe( "promises and files", () =>
+{
+    const relativeTo = "test/cases/assets";
+    const resolveAll = ( ...files ) => files.map( ( file ) => path.resolve( relativeTo, file ) );
+
+    it( "should resolve with the inlined html and files", async () =>
+    {
+        const { content, files } = await html( { fileContent: '<script src="export.js"></script>', relativeTo } );
+
+        assert.match( content, /^<script>\n[\s\S]+\n<\/script>$/ );
+        assert.deepEqual( files, resolveAll( "export.js" ) );
+    } );
+
+    it( "should resolve with the inlined css and files", async () =>
+    {
+        const { content, files } = await css( { fileContent: "a{background:url(icon.png?v=1)}", relativeTo } );
+
+        assert.match( content, /^a\{background:url\("data:image\/png;base64,[^"]+"\)\}$/ );
+        assert.deepEqual( files, resolveAll( "icon.png" ) );
+    } );
+
+    [ html, css ].forEach( ( method ) =>
+    {
+        const fileContent = method === html ? '<img src="missing.png">' : "a{background:url(missing.png)}";
+
+        it( `should reject ${ method.name } errors in strict mode`, async () =>
+        {
+            await assert.rejects( method( { fileContent, relativeTo, strict: true } ), { code: "ENOENT" } );
+        } );
+
+        it( `should pass files to the ${ method.name } callback and not return a promise`, ( t, done ) =>
+        {
+            const returned = method( { fileContent: fileContent.replace( "missing", "icon" ), relativeTo }, ( err, result, files ) =>
+            {
+                assert.equal( err, null );
+                assert.equal( typeof result, "string" );
+                assert.deepEqual( files, resolveAll( "icon.png" ) );
+                done();
+            } );
+
+            assert.equal( returned, undefined );
+        } );
+    } );
+
+    it( "should list each file once, including those from stylesheets", async () =>
+    {
+        const { files } = await html( {
+            fileContent: '<link rel="stylesheet" href="main.css"><img src="icon.png"><img src="./icon.png?v=2"><svg><use xlink:href="circle.svg#circle"/></svg><script src="export.js"></script>',
+            relativeTo,
+            linkTransform: ( content, callback ) => callback( null, "a{background:url(icon.png)}" ),
+            svgs: true
+        } );
+
+        assert.deepEqual( files, resolveAll( "main.css", "icon.png", "circle.svg", "export.js" ) );
+    } );
+
+    it( "should not list files that were not inlined", async () =>
+    {
+        const { files } = await html( {
+            fileContent: '<img src="missing.png"><img src="icon.png" data-inline-ignore><img src="data:image/png;base64,AAAA"><img src="cid:logo">' +
+                '<img src="http://example.com/assets/icon.png"><script src="export.js"></script><svg><use xlink:href="circle.svg#missing"/></svg>',
+            relativeTo,
+            scripts: 0.001
+        } );
+
+        assert.deepEqual( files, [] );
+    } );
+
+    it( "should not list files for a remote relativeTo", async () =>
+    {
+        const { content, files } = await html( { fileContent: '<img src="icon.png">', relativeTo: "http://example.com/assets/" } );
+
+        assert.match( content, /^<img src="data:image\/png/ );
+        assert.deepEqual( files, [] );
     } );
 } );
 
