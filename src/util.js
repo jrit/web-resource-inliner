@@ -30,25 +30,37 @@ util.attrValueExpression = "(=[\"']([^\"']+?)[\"'])?";
  * inside a part that was already replaced.
  *
  * @param  {String} content - string to edit
- * @param  {Array} edits - { start, end, text } objects or null
+ * @param  {Array} edits - { start, end, text, files } objects or null
  * @param  {Function} [mapRest] - called with each part that isn't replaced
- * @return {String} edited string
+ * @return {Object} edited content, and the files used by the edits in it
  */
 util.applyEdits = function( content, edits, mapRest = ( text ) => text )
 {
+    const files = new Set();
     let result = "";
     let position = 0;
 
-    for( const { start, end, text } of edits.filter( Boolean ).sort( ( a, b ) => a.start - b.start ) )
+    for( const edit of edits.filter( Boolean ).sort( ( a, b ) => a.start - b.start ) )
     {
-        if( start >= position )
+        if( edit.start >= position )
         {
-            result += mapRest( content.slice( position, start ) ) + text;
-            position = end;
+            result += mapRest( content.slice( position, edit.start ) ) + edit.text;
+            position = edit.end;
+            edit.files.forEach( ( file ) => files.add( file ) );
         }
     }
 
-    return result + mapRest( content.slice( position ) );
+    return { content: result + mapRest( content.slice( position ) ), files: [ ...files ] };
+};
+
+util.handleResult = function( inlined, settings, callback )
+{
+    if( !callback )
+    {
+        return inlined;
+    }
+
+    inlined.then( ( { content, files } ) => callback( null, content, files ), ( error ) => callback( error, settings.fileContent ) );
 };
 
 /**
@@ -222,6 +234,12 @@ util.getInlineFilePath = function( src, relativeTo )
 {
     src = src.replace( /^\//, "" );
     return path.resolve( relativeTo, src ).replace( /[\?#].*$/, "" );
+};
+
+util.getLocalFiles = function( src, settings )
+{
+    const isLocal = !util.isRemotePath( settings.relativeTo ) && !util.isRemotePath( src ) && !validDataUrl( src );
+    return isLocal ? [ util.getInlineFilePath( src, settings.relativeTo ) ] : [];
 };
 
 util.getInlineFileContents = function( src, relativeTo )

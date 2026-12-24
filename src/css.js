@@ -7,8 +7,7 @@ export default function css( options, callback )
 {
     const settings = Object.assign( {}, inline.defaults, options );
 
-    inlineCss( settings, inline.createLoader( settings ) )
-        .then( ( result ) => callback( null, result ), ( error ) => callback( error, settings.fileContent ) );
+    return inline.handleResult( inlineCss( settings, inline.createLoader( settings ) ), settings, callback );
 }
 
 export async function inlineCss( settings, load )
@@ -31,7 +30,8 @@ export async function inlineCss( settings, load )
         }
 
         // Remote servers control the MIME type, so it can contain anything
-        return { start, end, text: `url("${ String( datauri ).replace( /["\\()]/g, "\\$&" ) }")` };
+        const text = `url("${ String( datauri ).replace( /["\\()]/g, "\\$&" ) }")`;
+        return { start, end, text, files: inline.getLocalFiles( src, settings ) };
     };
 
     for( const found of content.matchAll( urlRegex ) )
