@@ -69,10 +69,10 @@ export async function inlineCss( settings, load )
     return inline.applyEdits( content, await Promise.all( edits ) );
 }
 
-// url(#id) references an element in the document
+// Data URIs are already inlined, and url(#id) references an element in the document
 function isFile( src )
 {
-    return !inline.isBase64Path( src ) && !src.trim().startsWith( "#" );
+    return !/^\s*(?:data:|#)/i.test( src );
 }
 
 function rebase( content, rebaseRelativeTo )
