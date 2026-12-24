@@ -60,7 +60,7 @@ export async function inlineCss( settings, load )
             }
         }
 
-        if( lastIgnoreComment < end && ( settings.images || lastInlineComment >= end ) && !inline.isBase64Path( src ) )
+        if( lastIgnoreComment < end && ( settings.images || lastInlineComment >= end ) && isFile( src ) )
         {
             edits.push( replaceUrl( src, start, end ) );
         }
@@ -69,11 +69,17 @@ export async function inlineCss( settings, load )
     return inline.applyEdits( content, await Promise.all( edits ) );
 }
 
+// url(#id) references an element in the document
+function isFile( src )
+{
+    return !inline.isBase64Path( src ) && !src.trim().startsWith( "#" );
+}
+
 function rebase( content, rebaseRelativeTo )
 {
     return content.replace( urlRegex, ( match, src ) =>
     {
-        if( inline.isRemotePath( src ) || inline.isBase64Path( src ) )
+        if( inline.isRemotePath( src ) || !isFile( src ) )
         {
             return match;
         }
