@@ -687,6 +687,14 @@ describe( "html", function()
             "should support attributes without a space between them": [
                 '<img alt="x"src="a.png">',
                 '<img alt="x" src="data:x" />'
+            ],
+            "should keep script types that aren't JavaScript": [
+                '<script type="module" src="a.js"></script><script src="a.hbs" type="text/x-handlebars-template" id="a"></script>',
+                '<script type="module">\ndata:x\n</script><script type="text/x-handlebars-template" id="a">\ndata:x\n</script>'
+            ],
+            "should remove JavaScript script types": [
+                '<script type="text/javascript" src="a.js"></script><script type=\'application/x-javascript\' src="a.js"></script><script type="" src="a.js"></script>',
+                "<script>\ndata:x\n</script>".repeat( 3 )
             ]
         };
 

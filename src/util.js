@@ -134,7 +134,11 @@ util.getAttrs = function( tagMarkup, settings )
 
         if( tag === "<script" || tag === "<img" )
         {
-            return attrs.replace( /(?<=[\s"'/])(src|language|type)=["'][^"']*["']/gi, "" ).trim();
+            return attrs
+                .replace( /(?<=[\s"'/])(src|language)=["'][^"']*["']/gi, "" )
+                // Other types, like module, change how the browser handles the script
+                .replace( /(?<=[\s"'/])type=["']((text|application)\/(x-)?(java|ecma)script)?["']/gi, "" )
+                .trim();
         }
         else if( tag === "<link" )
         {
