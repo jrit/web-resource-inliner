@@ -26,17 +26,70 @@ util.defaults = {
 util.attrValueExpression = "(=[\"']([^\"']+?)[\"'])?";
 
 /**
- * Escape special regex characters of a particular string
+ * Replace parts of a string in a single pass. Skips null edits, and edits
+ * inside a part that was already replaced.
  *
- * @example
- * "http://www.test.com" --> "http:\/\/www\.test\.com"
- *
- * @param  {String} str - string to escape
- * @return {String} string with special characters escaped
+ * @param  {String} content - string to edit
+ * @param  {Array} edits - { start, end, text } objects or null
+ * @param  {Function} [mapRest] - called with each part that isn't replaced
+ * @return {String} edited string
  */
-util.escapeSpecialChars = function( str )
+util.applyEdits = function( content, edits, mapRest = ( text ) => text )
 {
-    return str.replace( /(\/|\.|\$|\^|\{|\[|\(|\||\)|\*|\+|\?|\\)/gm, "\\$1" );
+    let result = "";
+    let position = 0;
+
+    for( const { start, end, text } of edits.filter( Boolean ).sort( ( a, b ) => a.start - b.start ) )
+    {
+        if( start >= position )
+        {
+            result += mapRest( content.slice( position, start ) ) + text;
+            position = end;
+        }
+    }
+
+    return result + mapRest( content.slice( position ) );
+};
+
+/**
+ * Create functions that load each resource only once. They resolve to null
+ * for resources that can't be loaded, or reject when settings.strict is on.
+ *
+ * @param  {Object} settings
+ * @return {Object} text( src ) for contents, file( src ) for data URIs
+ */
+util.createLoader = function( settings )
+{
+    const loadOnce = ( getReplacement ) =>
+    {
+        const cache = new Map();
+
+        return ( src ) =>
+        {
+            if( !cache.has( src ) )
+            {
+                cache.set( src, new Promise( ( resolve, reject ) =>
+                {
+                    getReplacement( src, settings, ( err, content ) =>
+                    {
+                        if( err )
+                        {
+                            return util.handleReplaceErr( err, src, settings.strict, ( err ) => err ? reject( err ) : resolve( null ) );
+                        }
+                        resolve( content );
+                    } );
+                } ) );
+            }
+            return cache.get( src );
+        };
+    };
+
+    return { text: loadOnce( util.getTextReplacement ), file: loadOnce( util.getFileReplacement ) };
+};
+
+util.isTooLarge = function( content, limit )
+{
+    return typeof limit === "number" && content.length > limit * 1000;
 };
 
 util.isRemotePath = function( url )
@@ -79,10 +132,8 @@ util.getAttrs = function( tagMarkup, settings )
     {
         tag = tag[ 0 ];
         var attrs = tagMarkup
-            .replace( /(<[\s\S]*?(?=\>))([\s\S]*?(?=\<\/))(<\/[\w\W]>)?/gm, "$1>$3" )
             .replace( /^<[^\s>]*/, "" )
-            .replace( /\/?>/, "" )
-            .replace( />?\s?<\/[^>]*>$/, "" )
+            .replace( /\/?>$/, "" )
             .replace( new RegExp( settings.inlineAttribute + "-ignore" + util.attrValueExpression, "gi" ), "" )
             .replace( new RegExp( settings.inlineAttribute + util.attrValueExpression, "gi" ), "" );
 

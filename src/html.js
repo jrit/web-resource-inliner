@@ -2,283 +2,166 @@ import path from "node:path";
 import { htmlUnescape } from "escape-goat";
 import * as htmlparser from "htmlparser2";
 import inline from "./util.js";
-import css from "./css.js";
+import { inlineCss } from "./css.js";
+
+// Quoted attribute values can contain ">", which doesn't end the tag.
+// Only one alternative can match at any position, to avoid backtracking.
+const attributes = `(?:[^<>=]|=(?!\\s*["'])|=\\s*(?:"[^"]*"|'[^']*'))*`;
+
+const scriptRegex = new RegExp( `<script\\b${ attributes }>`, "gi" );
+const linkRegex = new RegExp( `<link\\b${ attributes }>`, "g" );
+const imgRegex = new RegExp( `<img\\b${ attributes }>`, "g" );
+const useRegex = new RegExp( `<use\\b${ attributes }>(?:<\\/\\s*use>)?`, "gi" );
 
 export default function html( options, callback )
 {
-    var settings = Object.assign( {}, inline.defaults, options );
+    const settings = Object.assign( {}, inline.defaults, options );
 
-    function replaceInlineAttribute( string )
+    inlineHtml( settings, inline.createLoader( settings ) )
+        .then( ( result ) => callback( null, result ), ( error ) => callback( error, settings.fileContent ) );
+}
+
+async function inlineHtml( settings, load )
+{
+    const content = settings.fileContent;
+    const inlineAttributeRegex = new RegExp( settings.inlineAttribute, "i" );
+    const inlineAttributeIgnoreRegex = new RegExp( settings.inlineAttribute + "-ignore", "i" );
+    const removeAttributeRegex = new RegExp( " " + settings.inlineAttribute + "(?:-ignore)?" + inline.attrValueExpression, "gi" );
+    const svgs = new Map();
+    const edits = [];
+
+    const replaceTags = ( tagRegex, limit, replace ) =>
     {
-        return string
-            .replace( new RegExp( " " + settings.inlineAttribute + "-ignore" + inline.attrValueExpression, "gi" ), "" )
-            .replace( new RegExp( " " + settings.inlineAttribute + inline.attrValueExpression, "gi" ), "" );
-    }
-
-    var replaceScript = function( callback )
-    {
-        var args = this;
-
-        args.element = replaceInlineAttribute( args.element );
-
-        inline.getTextReplacement( args.src, settings, function( err, content )
+        for( const { 0: tag, index } of content.matchAll( tagRegex ) )
         {
-            if( err )
+            if( !inlineAttributeIgnoreRegex.test( tag ) && ( limit || inlineAttributeRegex.test( tag ) ) )
             {
-                return inline.handleReplaceErr( err, args.src, settings.strict, callback );
-            }
-
-            var onTransform = function( err, content )
-            {
-                if( err )
-                {
-                    return callback( err );
-                }
-
-                if( !content || typeof( args.limit ) === "number" && content.length > args.limit * 1000 )
-                {
-                    return callback( null );
-                }
-                var html = content.toString();
-                html = html.replace( /<\/script>/gmi, "<\\/script>" );
-                html = "<script" + ( args.attrs ? " " + args.attrs : "" ) + ">\n" + html + "\n</script>";
-                var re = new RegExp( inline.escapeSpecialChars( args.element ), "g" );
-                result = result.replace( re, () => html );
-                return callback( null );
-            };
-
-            if( options.scriptTransform )
-            {
-                return options.scriptTransform( content, onTransform );
-            }
-            onTransform( null, content );
-        } );
-    };
-
-    var replaceLink = function( callback )
-    {
-        var args = this;
-
-        args.element = replaceInlineAttribute( args.element );
-
-        inline.getTextReplacement( args.src, settings, function( err, content )
-        {
-            if( err )
-            {
-                return inline.handleReplaceErr( err, args.src, settings.strict, callback );
-            }
-
-            var onTransform = function( err, content )
-            {
-                if( err )
-                {
-                    return callback( err );
-                }
-
-                if( !content || typeof( args.limit ) === "number" && content.length > args.limit * 1000 )
-                {
-                    return callback( null );
-                }
-
-                var cssOptions = Object.assign( {}, settings, {
-                    fileContent: content.toString(),
-                    rebaseRelativeTo: inline.isRemotePath( args.src ) && !inline.isRemotePath( settings.relativeTo ) ? args.src : path.relative( settings.relativeTo, settings.rebaseRelativeTo || path.join( settings.relativeTo, args.src, ".." + path.sep ) )
-                } );
-
-                css( cssOptions, function( err, content )
-                {
-                    if( err )
-                    {
-                        return callback( err );
-                    }
-                    var html = content.toString();
-                    html = html.replace( /<\/script>/gmi, "<\\/script>" );
-                    html = "<style" + ( args.attrs ? " " + args.attrs : "" ) + ">\n" + html.replace( /\/\*[\s]*--[\s]*>*/gm, "/* - ->" ) + "\n</style>";
-                    var re = new RegExp( inline.escapeSpecialChars( args.element ), "g" );
-                    result = result.replace( re, () => html );
-                    return callback( null );
-                } );
-            };
-
-            if( options.linkTransform )
-            {
-                return options.linkTransform( content, onTransform );
-            }
-            onTransform( null, content );
-        } );
-    };
-
-    var replaceImg = function( callback )
-    {
-        var args = this;
-
-        args.element = replaceInlineAttribute( args.element );
-
-        inline.getFileReplacement( args.src, settings, function( err, datauriContent )
-        {
-            if( err )
-            {
-                return inline.handleReplaceErr( err, args.src, settings.strict, callback );
-            }
-            if( !datauriContent || typeof( args.limit ) === "number" && datauriContent.length > args.limit * 1000 )
-            {
-                return callback( null );
-            }
-            var html = "<img" + ( args.attrs ? " " + args.attrs : "" ) + " src=\"" + datauriContent + "\" />";
-            var re = new RegExp( inline.escapeSpecialChars( args.element ), "g" );
-            result = result.replace( re, () => html );
-            return callback( null );
-        } );
-    };
-
-    var replaceSvg = function( callback )
-    {
-        var args = this;
-
-        args.element = replaceInlineAttribute( args.element );
-
-        inline.getTextReplacement( args.src, settings, function( err, content )
-        {
-            if( err )
-            {
-                return inline.handleReplaceErr( err, args.src, settings.strict, callback );
-            }
-            if( !content || typeof( args.limit ) === "number" && content.length > args.limit * 1000 )
-            {
-                return callback( null );
-            }
-
-            var handler = new htmlparser.DomHandler( function( err, dom )
-            {
-                if( err )
-                {
-                    return callback( err );
-                }
-
-                var svg = htmlparser.DomUtils.getElements( { id: args.id }, dom );
-                if( svg.length )
-                {
-                    var use = htmlparser.DomUtils.getInnerHTML( svg[ 0 ] );
-                    var re = new RegExp( inline.escapeSpecialChars( args.element ), "g" );
-                    result = result.replace( re, () => use );
-                }
-
-                return callback( null );
-            },{ normalizeWhitespace: true } );
-            var parser = new htmlparser.Parser( handler, { xmlMode: true } );
-            parser.write( content.toString() );
-            parser.end();
-        } );
-    };
-
-    var result = settings.fileContent;
-    var tasks = [];
-    var found;
-
-    var inlineAttributeRegex = new RegExp( settings.inlineAttribute, "i" );
-    var inlineAttributeIgnoreRegex = new RegExp( settings.inlineAttribute + "-ignore", "i" );
-    var relStylesheetAttributeIgnoreRegex = new RegExp( "stylesheet", "i" );
-
-    var scriptRegex = /<script\b[^>]+?\bsrc\s*=\s*("|')([\s\S]+?)\1[\s\S]*?>[\s\w\S]*?(?=<\/script>)<\/script>/gi;
-    while( ( found = scriptRegex.exec( result ) ) !== null )
-    {
-        if( !inlineAttributeIgnoreRegex.test( found[ 0 ] ) &&
-            ( settings.scripts || inlineAttributeRegex.test( found[ 0 ] ) ) )
-        {
-            var src = htmlUnescape( found[ 2 ] ).trim();
-            if ( src && src.indexOf( "#" ) !== 0 )
-            {
-                tasks.push( replaceScript.bind(
-                {
-                    element: found[ 0 ],
-                    src: src,
-                    attrs: inline.getAttrs( found[ 0 ], settings ),
-                    limit: settings.scripts
-                } ) );
+                edits.push( replace( tag, index, index + tag.length ) );
             }
         }
-    }
+    };
 
-    var linkRegex = /<link\b[\s\S]+?\bhref\s*=\s*("|')([\s\S]*?)\1[\s\S]*?>/gm;
-    while( ( found = linkRegex.exec( result ) ) !== null )
+    const openTag = ( name, tag ) =>
     {
-        if( !inlineAttributeIgnoreRegex.test( found[ 0 ] ) &&
-            relStylesheetAttributeIgnoreRegex.test( found[ 0 ] ) &&
-            ( settings.links || inlineAttributeRegex.test( found[ 0 ] ) ) )
+        const attrs = inline.getAttrs( tag, settings );
+        return `<${ name }${ attrs ? " " + attrs : "" }`;
+    };
+
+    const replaceScript = async ( tag, start, tagEnd ) =>
+    {
+        const src = getUrl( tag, /\bsrc\s*=\s*("|')([\s\S]+?)\1/i );
+        const closeRegex = /<\/script>/gi;
+        closeRegex.lastIndex = tagEnd;
+
+        if( !src || !closeRegex.test( content ) )
         {
-            var src = htmlUnescape( found[ 2 ] ).trim();
-            if ( src && src.indexOf( "#" ) !== 0 )
-            {
-                tasks.push( replaceLink.bind(
-                {
-                    element: found[ 0 ],
-                    src: src,
-                    attrs: inline.getAttrs( found[ 0 ], settings ),
-                    limit: settings.links
-                } ) );
-            }
+            return null;
         }
-    }
 
-    var imgRegex = /<img\b[\s\S]+?\bsrc\s*=\s*("|')([\s\S]*?)\1[\s\S]*?>/gm;
-    while( ( found = imgRegex.exec( result ) ) !== null )
-    {
-        if( !inlineAttributeIgnoreRegex.test( found[ 0 ] ) &&
-            ( settings.images || inlineAttributeRegex.test( found[ 0 ] ) ) )
+        const script = await transform( await load.text( src ), settings.scriptTransform );
+        if( !script || inline.isTooLarge( script, settings.scripts ) )
         {
-            var src = htmlUnescape( found[ 2 ] ).trim();
-            if ( src && src.indexOf( "#" ) !== 0 ) {
-                tasks.push( replaceImg.bind(
-                {
-                    element: found[ 0 ],
-                    src: src,
-                    attrs: inline.getAttrs( found[ 0 ], settings ),
-                    limit: settings.images
-                } ) );
-            }
+            return null;
         }
-    }
 
-    var svgRegex = /<use\b[\s\S]+?\bxlink:href\s*=\s*("|')([\s\S]+?)#([^"'\s]*)("|')\s*\/?>(<\/\s*use>)?/gi;
-    while( ( found = svgRegex.exec( result ) ) !== null )
+        return {
+            start,
+            end: closeRegex.lastIndex,
+            text: `${ openTag( "script", tag ) }>\n${ escapeScriptEnd( script.toString() ) }\n</script>`
+        };
+    };
+
+    const replaceLink = async ( tag, start, end ) =>
     {
-        if( !inlineAttributeIgnoreRegex.test( found[ 0 ] ) &&
-            ( settings.svgs || inlineAttributeRegex.test( found[ 0 ] ) ) )
+        const src = getUrl( tag, /\bhref\s*=\s*("|')([\s\S]*?)\1/ );
+        if( !src || !/stylesheet/i.test( tag ) )
         {
-            tasks.push( replaceSvg.bind(
-            {
-                element: found[ 0 ],
-                src: htmlUnescape( found[ 2 ] ).trim(),
-                attrs: inline.getAttrs( found[ 0 ], settings ),
-                limit: settings.svgs,
-                id: htmlUnescape( found[ 3 ] ).trim()
-            } ) );
+            return null;
         }
+
+        const link = await transform( await load.text( src ), settings.linkTransform );
+        if( !link || inline.isTooLarge( link, settings.links ) )
+        {
+            return null;
+        }
+
+        const css = await inlineCss( Object.assign( {}, settings, {
+            fileContent: link.toString(),
+            rebaseRelativeTo: inline.isRemotePath( src ) && !inline.isRemotePath( settings.relativeTo ) ? src : path.relative( settings.relativeTo, settings.rebaseRelativeTo || path.join( settings.relativeTo, src, ".." + path.sep ) )
+        } ), load );
+
+        return {
+            start,
+            end,
+            text: `${ openTag( "style", tag ) }>\n${ escapeScriptEnd( css ).replace( /\/\*[\s]*--[\s]*>*/gm, "/* - ->" ) }\n</style>`
+        };
+    };
+
+    const replaceImg = async ( tag, start, end ) =>
+    {
+        const src = getUrl( tag, /\bsrc\s*=\s*("|')([\s\S]*?)\1/ );
+        const datauri = src && await load.file( src );
+        if( !datauri || inline.isTooLarge( datauri, settings.images ) )
+        {
+            return null;
+        }
+
+        return { start, end, text: `${ openTag( "img", tag ) } src="${ datauri }" />` };
+    };
+
+    const replaceUse = async ( tag, start, end ) =>
+    {
+        const href = tag.match( /\bxlink:href\s*=\s*("|')([^"'#]+)#([^"'\s]*)\1\s*\/?>/i );
+        if( !href )
+        {
+            return null;
+        }
+
+        const src = htmlUnescape( href[ 2 ] ).trim();
+        const svg = await load.text( src );
+        if( !svg || inline.isTooLarge( svg, settings.svgs ) )
+        {
+            return null;
+        }
+
+        if( !svgs.has( src ) )
+        {
+            svgs.set( src, htmlparser.parseDocument( svg.toString(), { xmlMode: true } ).children );
+        }
+
+        const element = htmlparser.DomUtils.getElements( { id: htmlUnescape( href[ 3 ] ).trim() }, svgs.get( src ) )[ 0 ];
+        return element ? { start, end, text: htmlparser.DomUtils.getInnerHTML( element ) } : null;
+    };
+
+    replaceTags( scriptRegex, settings.scripts, replaceScript );
+    replaceTags( linkRegex, settings.links, replaceLink );
+    replaceTags( imgRegex, settings.images, replaceImg );
+    replaceTags( useRegex, settings.svgs, replaceUse );
+
+    return inline.applyEdits( content, await Promise.all( edits ), ( text ) => text.replace( removeAttributeRegex, "" ) );
+}
+
+function getUrl( tag, urlRegex )
+{
+    const found = tag.match( urlRegex );
+    const url = found ? htmlUnescape( found[ 2 ] ).trim() : "";
+    return url.startsWith( "#" ) ? "" : url;
+}
+
+function transform( content, fn )
+{
+    if( content === null || !fn )
+    {
+        return content;
     }
 
-    result = replaceInlineAttribute( result );
-
-    var promises = tasks.map( function( fn )
+    return new Promise( ( resolve, reject ) =>
     {
-        return new Promise( function( resolve, reject )
-        {
-            fn( function( error )
-            {
-                if ( error ) {
-                    reject ( error );
-                } else {
-                    resolve();
-                }
-            } );
-        } );
+        fn( content, ( err, transformed ) => err ? reject( err ) : resolve( transformed ) );
     } );
+}
 
-    Promise.all( promises )
-        .then( function()
-        {
-            callback( null, result );
-        }, function( error )
-        {
-            callback( error, result );
-        } );
+function escapeScriptEnd( content )
+{
+    return content.replace( /<\/script>/gi, "<\\/script>" );
 }
