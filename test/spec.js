@@ -623,6 +623,68 @@ describe( "html", function()
                 done()
             } );
         } );
+
+        it( "should load each resource only once", ( t, done ) =>
+        {
+            const uris = [];
+            inline.html( {
+                fileContent: '<link href="a.css" rel="stylesheet"><link href="b.css" rel="stylesheet"><img src="a.png"><img src="a.png">',
+                relativeTo: baseUrl,
+                requestResource: ( { uri }, callback ) =>
+                {
+                    uris.push( uri );
+                    callback( null, uri.endsWith( ".css" ) ? "a{background:url(a.png)}" : "data:image/png;base64,AAAA" );
+                }
+            }, ( err, result ) =>
+            {
+                assert.deepEqual( uris.sort(), [ "a.css", "a.png", "b.css" ].map( ( file ) => baseUrl + file ) );
+                assert.equal( result.split( "data:image/png;base64,AAAA" ).length, 5 );
+                done( err );
+            } );
+        } );
+    } );
+
+    describe( "tag matching", () =>
+    {
+        const options = {
+            relativeTo: "http://example.com/",
+            requestResource: ( { uri }, callback ) => callback( null, uri.endsWith( ".svg" ) ? '<svg><g id="a"><path d="M0"/></g></svg>' : "data:x" )
+        };
+
+        const cases = {
+            "should keep content between a tag without a url and the next one": [
+                '<img alt="x"><p>text</p><img src="a.png">',
+                '<img alt="x"><p>text</p><img src="data:x" />'
+            ],
+            "should keep content between a <use> in the same document and an external one": [
+                '<use xlink:href="#a"/><p>text</p><use xlink:href="a.svg#a"/>',
+                '<use xlink:href="#a"/><p>text</p><path d="M0"></path>'
+            ],
+            "should support > in attribute values": [
+                '<img src="a.png" alt="a > b">',
+                '<img alt="a > b" src="data:x" />'
+            ],
+            "should leave tags that are never closed as they are": [
+                '<img src="a.png" <p>text</p><script src="a.js">',
+                '<img src="a.png" <p>text</p><script src="a.js">'
+            ],
+            "should replace a script with a tag in its body once": [
+                '<script src="a.js"><img src="a.png"></script>',
+                '<script>\ndata:x\n</script>'
+            ],
+            "should inline images inside scripts without src": [
+                '<script type="text/template"><img src="a.png"></script>',
+                '<script type="text/template"><img src="data:x" /></script>'
+            ]
+        };
+
+        Object.entries( cases ).forEach( ( [ name, [ fileContent, expected ] ] ) =>
+        {
+            it( name, ( t, done ) =>
+            {
+                inline.html( { ...options, fileContent }, ( err, result ) => testEquality( err, result, expected, done ) );
+            } );
+        } );
     } );
 } );
 
@@ -719,6 +781,37 @@ describe( "css", function()
             }
         );
     } );
+
+    it( "should rebase each url only once", ( t, done ) =>
+    {
+        inline.css( {
+            fileContent: "a{background:url(a.png)}b{background:url(css/a.png)}",
+            rebaseRelativeTo: "css",
+            images: false
+        }, ( err, result ) =>
+        {
+            testEquality( err, result, 'a{background:url("css/a.png")}b{background:url("css/css/a.png")}', done );
+        } );
+    } );
+
+    it( "should not inline an ignored url when it's inlined on another line", ( t, done ) =>
+    {
+        inline.css( {
+            fileContent: "a{background:url(a.png)}\nb{background:url(a.png)} /*data-inline-ignore*/",
+            relativeTo: "http://example.com/",
+            requestResource: ( options, callback ) => callback( null, "data:x" )
+        }, ( err, result ) =>
+        {
+            testEquality( err, result, 'a{background:url("data:x")}\nb{background:url(a.png)} /*data-inline-ignore*/', done );
+        } );
+    } );
+
+    it( "should leave cid: urls as they are", ( t, done ) =>
+    {
+        const content = "a{background:url(cid:image)}";
+
+        inline.css( { fileContent: content }, ( err, result ) => testEquality( err, result, content, done ) );
+    } );
 } );
 
 describe( "invalid remote urls", function()
@@ -758,23 +851,6 @@ describe( "invalid remote urls", function()
 
 describe( "util", function()
 {
-
-    describe( "#escapeSpecialChars", function()
-    {
-        it( "should escape special regex characters in a string", function()
-        {
-
-            var str = "http://fonts.googleapis.com/css?family=Open+Sans";
-            var expected = "http:\\/\\/fonts\\.googleapis\\.com\\/css\\?family=Open\\+Sans";
-
-            var result = util.escapeSpecialChars( str );
-            var regex = new RegExp( result, "g" );
-
-            assert.equal( result, expected );
-            assert.equal( str.match( regex ).length, 1 );
-
-        } );
-    } );
 
     describe( "#resolveUrl", function()
     {

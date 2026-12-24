@@ -1,128 +1,89 @@
 import path from "node:path";
 import inline from "./util.js";
 
+const urlRegex = /url\(\s?["']?([^)'"]+)["']?\s?\)/gi;
+
 export default function css( options, callback )
 {
-    var settings = Object.assign( {}, inline.defaults, options );
+    const settings = Object.assign( {}, inline.defaults, options );
 
-    var replaceUrl = function( callback )
+    inlineCss( settings, inline.createLoader( settings ) )
+        .then( ( result ) => callback( null, result ), ( error ) => callback( error, settings.fileContent ) );
+}
+
+export async function inlineCss( settings, load )
+{
+    const content = settings.rebaseRelativeTo ? rebase( settings.fileContent, settings.rebaseRelativeTo ) : settings.fileContent;
+    const commentRegex = new RegExp( "\\/\\*\\s?" + settings.inlineAttribute + "(-ignore)?\\s?\\*\\/", "gi" );
+    const restOfLineRegex = /.*/y;
+    const edits = [];
+
+    let lineEnd = -1;
+    let lastInlineComment = -1;
+    let lastIgnoreComment = -1;
+
+    const replaceUrl = async ( src, start, end ) =>
     {
-        var args = this;
-
-        if( inline.isBase64Path( args.src ) )
-        {
-            return callback( null ); // Skip
-        }
-
-        inline.getFileReplacement( args.src, settings, function( err, datauriContent )
-        {
-            if( err )
-            {
-                return inline.handleReplaceErr( err, args.src, settings.strict, callback );
-            }
-            if( typeof( args.limit ) === "number" && datauriContent.length > args.limit * 1000 )
-            {
-                return callback( null ); // Skip
-            }
-
-            var css = "url(\"" + datauriContent + "\")";
-            var re = new RegExp( "url\\(\\s?[\"']?(" + inline.escapeSpecialChars( args.src ) + ")[\"']?\\s?\\)", "g" );
-            result = result.replace( re, () => css );
-
-            return callback( null );
-        } );
+        const datauri = await load.file( src );
+        return datauri && !inline.isTooLarge( datauri, settings.images ) ? { start, end, text: `url("${ datauri }")` } : null;
     };
 
-    var rebase = function( src )
+    for( const found of content.matchAll( urlRegex ) )
     {
-        var rebased;
-        if( inline.isRemotePath( src ) || inline.isRemotePath( settings.rebaseRelativeTo ) )
+        const src = found[ 1 ];
+        const start = found.index;
+        const end = start + found[ 0 ].length;
+
+        // Comments apply to all the URLs before them on a line, so look for them once per line
+        if( end > lineEnd )
         {
-            try
+            restOfLineRegex.lastIndex = end;
+            lineEnd = end + restOfLineRegex.exec( content )[ 0 ].length;
+            lastInlineComment = lastIgnoreComment = -1;
+
+            for( const comment of content.slice( end, lineEnd ).matchAll( commentRegex ) )
             {
-                rebased = inline.resolveUrl( settings.rebaseRelativeTo, src );
-            }
-            catch( err )
-            {
-                return; // Leave URLs that can't be resolved as they are
-            }
-        }
-        else
-        {
-            rebased = path.join( settings.rebaseRelativeTo, src ).replace( /\\/g, "/" );
-        }
-        var css = "url(\"" + rebased + "\")";
-        var re = new RegExp( "url\\(\\s?[\"']?(" + inline.escapeSpecialChars( src ) + ")[\"']?\\s?\\)", "g" );
-        result = result.replace( re, () => css );
-    };
-
-    var result = settings.fileContent;
-    var tasks = [];
-    var found = null;
-
-    var urlRegex = /url\(\s?["']?([^)'"]+)["']?\s?\).*/i;
-    var index = 0;
-
-    if( settings.rebaseRelativeTo )
-    {
-        var matches = {};
-        var src;
-
-        while( ( found = urlRegex.exec( result.substring( index ) ) ) !== null )
-        {
-            src = found[ 1 ];
-            matches[ src ] = true;
-            index = found.index + index + 1;
-        }
-
-        for( src in matches )
-        {
-            if( !inline.isRemotePath( src ) && !inline.isBase64Path( src ) )
-            {
-                rebase( src );
-            }
-        }
-    }
-
-    var inlineAttributeCommentRegex = new RegExp( "\\/\\*\\s?" + settings.inlineAttribute + "\\s?\\*\\/", "i" );
-    var inlineAttributeIgnoreCommentRegex = new RegExp( "\\/\\*\\s?" + settings.inlineAttribute + "-ignore\\s?\\*\\/", "i" );
-
-    index = 0;
-    while( ( found = urlRegex.exec( result.substring( index ) ) ) !== null )
-    {
-        if( !inlineAttributeIgnoreCommentRegex.test( found[ 0 ] ) &&
-            ( settings.images || inlineAttributeCommentRegex.test( found[ 0 ] ) ) )
-        {
-            tasks.push( replaceUrl.bind(
-            {
-                src: found[ 1 ],
-                limit: settings.images
-            } ) );
-        }
-        index = found.index + index + 1;
-    }
-
-    var promises = tasks.map( function( fn )
-    {
-        return new Promise( function( resolve, reject )
-        {
-            fn( function( error )
-            {
-                if ( error ) {
-                    reject ( error );
-                } else {
-                    resolve();
+                if( comment[ 1 ] )
+                {
+                    lastIgnoreComment = end + comment.index;
                 }
-            } );
-        } );
-    } );
+                else
+                {
+                    lastInlineComment = end + comment.index;
+                }
+            }
+        }
 
-    Promise.all( promises )
-        .then( function()
+        if( lastIgnoreComment < end && ( settings.images || lastInlineComment >= end ) && !inline.isBase64Path( src ) )
         {
-            callback( null, result );
-        }, function( error )
+            edits.push( replaceUrl( src, start, end ) );
+        }
+    }
+
+    return inline.applyEdits( content, await Promise.all( edits ) );
+}
+
+function rebase( content, rebaseRelativeTo )
+{
+    return content.replace( urlRegex, ( match, src ) =>
+    {
+        if( inline.isRemotePath( src ) || inline.isBase64Path( src ) )
         {
-            callback( error, result );
-        } );
+            return match;
+        }
+
+        if( !inline.isRemotePath( rebaseRelativeTo ) )
+        {
+            return `url("${ path.join( rebaseRelativeTo, src ).replace( /\\/g, "/" ) }")`;
+        }
+
+        try
+        {
+            return `url("${ inline.resolveUrl( rebaseRelativeTo, src ) }")`;
+        }
+        catch( err )
+        {
+            return match; // Leave URLs that can't be resolved as they are
+        }
+    } );
 }
