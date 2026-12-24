@@ -37,6 +37,6 @@
   },
   "scripts": {
     "test": "node --test test/spec.js",
-    "coverage": "node --test --experimental-test-coverage test/spec.js"
+    "coverage": "node --test --experimental-test-coverage --test-coverage-lines=99 --test-coverage-branches=95 --test-coverage-functions=95 test/spec.js"
   }
 }

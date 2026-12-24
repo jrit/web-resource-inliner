@@ -26,6 +26,9 @@ jobs:
       - run: npm test
         env:
           CI: true
+      - name: Check coverage
+        if: matrix.node-version == 26
+        run: npm run coverage
       - name: Test with require(esm) disabled
         run: node --no-experimental-require-module --test test/spec.js
         env:
