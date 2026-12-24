@@ -236,10 +236,6 @@ util.getTextReplacement = function( src, settings, callback )
     {
         getResolvedRemote( settings.relativeTo, src, settings, callback );
     }
-    else if( util.isRemotePath( src ) )
-    {
-        getRemote( src, settings, callback );
-    }
     else
     {
         try
