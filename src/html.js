@@ -4,7 +4,6 @@ var path = require( "path" );
 var { htmlUnescape } = require( "escape-goat" );
 var inline = require( "./util" );
 var css = require( "./css" );
-var htmlparser = require( "htmlparser2" );
 
 module.exports = function( options, callback )
 {
@@ -150,26 +149,30 @@ module.exports = function( options, callback )
                 return callback( null );
             }
 
-            var handler = new htmlparser.DomHandler( function( err, dom )
+            // htmlparser2 is ESM-only: require() fails where require(esm) is disabled
+            import( "htmlparser2" ).then( function( htmlparser )
             {
-                if( err )
+                var handler = new htmlparser.DomHandler( function( err, dom )
                 {
-                    return callback( err );
-                }
+                    if( err )
+                    {
+                        return callback( err );
+                    }
 
-                var svg = htmlparser.DomUtils.getElements( { id: args.id }, dom );
-                if( svg.length )
-                {
-                    var use = htmlparser.DomUtils.getInnerHTML( svg[ 0 ] );
-                    var re = new RegExp( inline.escapeSpecialChars( args.element ), "g" );
-                    result = result.replace( re, () => use );
-                }
+                    var svg = htmlparser.DomUtils.getElements( { id: args.id }, dom );
+                    if( svg.length )
+                    {
+                        var use = htmlparser.DomUtils.getInnerHTML( svg[ 0 ] );
+                        var re = new RegExp( inline.escapeSpecialChars( args.element ), "g" );
+                        result = result.replace( re, () => use );
+                    }
 
-                return callback( null );
-            },{ normalizeWhitespace: true } );
-            var parser = new htmlparser.Parser( handler, { xmlMode: true } );
-            parser.write( content.toString() );
-            parser.end();
+                    return callback( null );
+                },{ normalizeWhitespace: true } );
+                var parser = new htmlparser.Parser( handler, { xmlMode: true } );
+                parser.write( content.toString() );
+                parser.end();
+            } ).catch( callback );
         } );
     };
 

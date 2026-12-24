@@ -26,3 +26,7 @@ jobs:
       - run: npm test
         env:
           CI: true
+      - name: Test with require(esm) disabled
+        run: node --no-experimental-require-module --test test/spec.js
+        env:
+          CI: true
