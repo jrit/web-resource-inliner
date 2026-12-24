@@ -90,11 +90,11 @@ async function inlineHtml( settings, load )
             rebaseRelativeTo: inline.isRemotePath( src ) && !inline.isRemotePath( settings.relativeTo ) ? src : path.relative( settings.relativeTo, settings.rebaseRelativeTo || path.join( settings.relativeTo, src, ".." + path.sep ) )
         } ), load );
 
-        return {
-            start,
-            end,
-            text: `${ openTag( "style", tag ) }>\n${ escapeScriptEnd( css ).replace( /\/\*[\s]*--[\s]*>*/gm, "/* - ->" ) }\n</style>`
-        };
+        const escaped = escapeScriptEnd( css )
+            .replace( /<\/(?=style)/gi, "<\\/" ) // Would close the <style> tag
+            .replace( /\/\*[\s]*--[\s]*>*/gm, "/* - ->" );
+
+        return { start, end, text: `${ openTag( "style", tag ) }>\n${ escaped }\n</style>` };
     };
 
     const replaceImg = async ( tag, start, end ) =>
@@ -106,7 +106,10 @@ async function inlineHtml( settings, load )
             return null;
         }
 
-        return { start, end, text: `${ openTag( "img", tag ) } src="${ datauri }" />` };
+        // Remote servers control the MIME type, so it can contain anything
+        const escaped = String( datauri ).replace( /"/g, "&quot;" ).replace( /</g, "&lt;" );
+
+        return { start, end, text: `${ openTag( "img", tag ) } src="${ escaped }" />` };
     };
 
     const replaceUse = async ( tag, start, end ) =>

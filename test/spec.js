@@ -814,6 +814,51 @@ describe( "css", function()
     } );
 } );
 
+describe( "escaping", () =>
+{
+    const inlineWith = ( method, fileContent, resources ) => new Promise( ( resolve, reject ) =>
+    {
+        inline[ method ]( {
+            fileContent,
+            relativeTo: "http://example.com/",
+            requestResource: ( { uri }, callback ) => callback( null, resources[ uri.replace( "http://example.com/", "" ) ] )
+        }, ( err, result ) => err ? reject( err ) : resolve( result ) );
+    } );
+
+    it( "should not let stylesheets close the <style> tag", async () =>
+    {
+        const result = await inlineWith( "html", '<link rel="stylesheet" href="a.css">', {
+            "a.css": 'a{content:"</style>"}</STYLE ><img>'
+        } );
+
+        assert.equal( result, '<style>\na{content:"<\\/style>"}<\\/STYLE ><img>\n</style>' );
+    } );
+
+    it( "should not let data uris close the src attribute", async () =>
+    {
+        const result = await inlineWith( "html", '<img src="a.png">', { "a.png": 'data:x" onerror="y<b>;base64,AAAA' } );
+
+        assert.equal( result, '<img src="data:x&quot; onerror=&quot;y&lt;b>;base64,AAAA" />' );
+    } );
+
+    it( "should not inline tags inside data uris", async () =>
+    {
+        const result = await inlineWith( "html", "<img src=\"a.png\"><img src='b.png'>", {
+            "a.png": "data:<img src='b.png'>",
+            "b.png": "data:b"
+        } );
+
+        assert.equal( result, '<img src="data:&lt;img src=\'b.png\'>" /><img src="data:b" />' );
+    } );
+
+    it( "should not let data uris close url()", async () =>
+    {
+        const result = await inlineWith( "css", "a{background:url(a.png)}", { "a.png": 'data:x\\");}b{c:d}' } );
+
+        assert.equal( result, 'a{background:url("data:x\\\\\\"\\);}b{c:d}")}' );
+    } );
+} );
+
 describe( "invalid remote urls", function()
 {
     var content = "<img src=\"http://[invalid/a.png\" />";

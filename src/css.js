@@ -25,7 +25,13 @@ export async function inlineCss( settings, load )
     const replaceUrl = async ( src, start, end ) =>
     {
         const datauri = await load.file( src );
-        return datauri && !inline.isTooLarge( datauri, settings.images ) ? { start, end, text: `url("${ datauri }")` } : null;
+        if( !datauri || inline.isTooLarge( datauri, settings.images ) )
+        {
+            return null;
+        }
+
+        // Remote servers control the MIME type, so it can contain anything
+        return { start, end, text: `url("${ String( datauri ).replace( /["\\()]/g, "\\$&" ) }")` };
     };
 
     for( const found of content.matchAll( urlRegex ) )
