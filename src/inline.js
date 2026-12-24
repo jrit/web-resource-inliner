@@ -6,11 +6,8 @@
  * Based on https://github.com/chyingp/grunt-inline
  */
 
-"use strict";
+import html from "./html.js";
+import css from "./css.js";
 
-var inline = {};
-
-module.exports = inline;
-
-inline.html = require( "./html" );
-inline.css = require( "./css" );
+export { html, css };
+export default { html, css };

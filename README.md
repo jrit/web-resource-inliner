@@ -25,6 +25,12 @@ By default, all links and scripts are inlined, plus any images under 8KB, howeve
 npm install web-resource-inliner
 ```
 
+This package is ESM-only and needs Node.js 22 or later:
+
+```js
+import { html, css } from "web-resource-inliner";
+```
+
 
 ## Usage Examples
 

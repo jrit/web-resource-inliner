@@ -1,9 +1,9 @@
-var { describe, it, beforeEach, mock } = require( "node:test" );
-var assert = require( "assert" );
-var fs = require( "fs" );
-var mime = require( "mime" );
-var inline = require( "../src/inline.js" );
-var util = require( "../src/util.js" );
+import { describe, it, beforeEach, mock } from "node:test";
+import assert from "node:assert";
+import fs from "node:fs";
+import mime from "mime";
+import inline, { html, css } from "../src/inline.js";
+import util from "../src/util.js";
 
 // Serve remote URLs from test/cases instead of the network. Fixtures point at
 // this repo's old name on raw.githubusercontent.com, and the "(http mocking)"
@@ -69,7 +69,7 @@ function diff( actual, expected )
         }
         else
         {
-            console.error( "\033[31m%d| %j%s | %j\033[0m", i + 1, line, "", other );
+            console.error( "\x1b[31m%d| %j%s | %j\x1b[0m", i + 1, line, "", other );
         }
     } );
 }
@@ -82,6 +82,14 @@ function testEquality( err, result, expected, done )
     assert.equal( result, expected );
     done();
 }
+
+describe( "exports", () =>
+{
+    it( "should have the same methods as named and default exports", () =>
+    {
+        assert.deepEqual( inline, { html, css } );
+    } );
+} );
 
 describe( "html", function()
 {

@@ -1,9 +1,7 @@
-"use strict";
+import path from "node:path";
+import inline from "./util.js";
 
-var path = require( "path" );
-var inline = require( "./util" );
-
-module.exports = function( options, callback )
+export default function css( options, callback )
 {
     var settings = Object.assign( {}, inline.defaults, options );
 
@@ -127,4 +125,4 @@ module.exports = function( options, callback )
         {
             callback( error, result );
         } );
-};
+}
