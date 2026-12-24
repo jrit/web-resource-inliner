@@ -139,11 +139,11 @@ util.getAttrs = function( tagMarkup, settings )
 
         if( tag === "<script" || tag === "<img" )
         {
-            return attrs.replace( /(src|language|type)=["'][^"']*["']/gi, "" ).trim();
+            return attrs.replace( /(?<=[\s"'/])(src|language|type)=["'][^"']*["']/gi, "" ).trim();
         }
         else if( tag === "<link" )
         {
-            return attrs.replace( /(href|rel)=["'][^"']*["']/g, "" ).trim();
+            return attrs.replace( /(?<=[\s"'/])(href|rel)=["'][^"']*["']/g, "" ).trim();
         }
     }
 };
