@@ -695,6 +695,14 @@ describe( "html", function()
             "should remove JavaScript script types": [
                 '<script type="text/javascript" src="a.js"></script><script type=\'application/x-javascript\' src="a.js"></script><script type="" src="a.js"></script>',
                 "<script>\ndata:x\n</script>".repeat( 3 )
+            ],
+            "should remove attributes with spaces around =": [
+                '<img src = "a.png" alt = "x"><script type = "text/javascript" src\n=\n"a.js"></script><link rel = "stylesheet" href = \'a.css\'>',
+                '<img alt = "x" src="data:x" /><script>\ndata:x\n</script><style>\ndata:x\n</style>'
+            ],
+            "should remove urls with quotes in them": [
+                "<img src=\"it's.png\" alt=\"it's\">",
+                "<img alt=\"it's\" src=\"data:x\" />"
             ]
         };
 
