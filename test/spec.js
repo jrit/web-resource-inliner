@@ -675,6 +675,18 @@ describe( "html", function()
             "should inline images inside scripts without src": [
                 '<script type="text/template"><img src="a.png"></script>',
                 '<script type="text/template"><img src="data:x" /></script>'
+            ],
+            "should not use data-src or data-href as the url": [
+                '<img data-src="b.svg" src="a.png"><script data-src="b.svg" src="a.js"></script><link data-href="b.svg" href="a.css" rel="stylesheet">',
+                '<img data-src="b.svg" src="data:x" /><script data-src="b.svg">\ndata:x\n</script><style data-href="b.svg">\ndata:x\n</style>'
+            ],
+            "should leave tags with only data-src or data-href as they are": [
+                '<img data-src="a.png"><script data-src="a.js"></script><link data-href="a.css" rel="stylesheet">',
+                '<img data-src="a.png"><script data-src="a.js"></script><link data-href="a.css" rel="stylesheet">'
+            ],
+            "should support attributes without a space between them": [
+                '<img alt="x"src="a.png">',
+                '<img alt="x" src="data:x" />'
             ]
         };
 

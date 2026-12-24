@@ -49,7 +49,7 @@ async function inlineHtml( settings, load )
 
     const replaceScript = async ( tag, start, tagEnd ) =>
     {
-        const src = getUrl( tag, /\bsrc\s*=\s*("|')([\s\S]+?)\1/i );
+        const src = getUrl( tag, /(?<=[\s"'/])src\s*=\s*("|')([\s\S]+?)\1/i );
         const closeRegex = /<\/script>/gi;
         closeRegex.lastIndex = tagEnd;
 
@@ -73,7 +73,7 @@ async function inlineHtml( settings, load )
 
     const replaceLink = async ( tag, start, end ) =>
     {
-        const src = getUrl( tag, /\bhref\s*=\s*("|')([\s\S]*?)\1/ );
+        const src = getUrl( tag, /(?<=[\s"'/])href\s*=\s*("|')([\s\S]*?)\1/ );
         if( !src || !/stylesheet/i.test( tag ) )
         {
             return null;
@@ -99,7 +99,7 @@ async function inlineHtml( settings, load )
 
     const replaceImg = async ( tag, start, end ) =>
     {
-        const src = getUrl( tag, /\bsrc\s*=\s*("|')([\s\S]*?)\1/ );
+        const src = getUrl( tag, /(?<=[\s"'/])src\s*=\s*("|')([\s\S]*?)\1/ );
         const datauri = src && await load.file( src );
         if( !datauri || inline.isTooLarge( datauri, settings.images ) )
         {
