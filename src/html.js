@@ -94,6 +94,7 @@ module.exports = function( options, callback )
                     }
                     var html = content.toString();
                     html = html.replace( /<\/script>/gmi, "<\\/script>" );
+                    html = html.replace( /<\/(?=style)/gi, "<\\/" ); // Would close the <style> tag
                     html = "<style" + ( args.attrs ? " " + args.attrs : "" ) + ">\n" + html.replace( /\/\*[\s]*--[\s]*>*/gm, "/* - ->" ) + "\n</style>";
                     var re = new RegExp( inline.escapeSpecialChars( args.element ), "g" );
                     result = result.replace( re, () => html );
@@ -125,7 +126,9 @@ module.exports = function( options, callback )
             {
                 return callback( null );
             }
-            var html = "<img" + ( args.attrs ? " " + args.attrs : "" ) + " src=\"" + datauriContent + "\" />";
+            // Remote servers control the MIME type, so it can contain anything
+            const src = String( datauriContent ).replace( /"/g, "&quot;" ).replace( /</g, "&lt;" );
+            var html = "<img" + ( args.attrs ? " " + args.attrs : "" ) + " src=\"" + src + "\" />";
             var re = new RegExp( inline.escapeSpecialChars( args.element ), "g" );
             result = result.replace( re, () => html );
             return callback( null );

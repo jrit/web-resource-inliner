@@ -27,7 +27,8 @@ module.exports = function( options, callback )
                 return callback( null ); // Skip
             }
 
-            var css = "url(\"" + datauriContent + "\")";
+            // Remote servers control the MIME type, so it can contain anything
+            var css = "url(\"" + String( datauriContent ).replace( /["\\()]/g, "\\$&" ) + "\")";
             var re = new RegExp( "url\\(\\s?[\"']?(" + inline.escapeSpecialChars( args.src ) + ")[\"']?\\s?\\)", "g" );
             result = result.replace( re, () => css );
 
