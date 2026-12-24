@@ -854,6 +854,17 @@ describe( "css", function()
             } );
         } );
 
+        it( `should leave cid: urls as they are when rebasing to ${ rebaseRelativeTo }`, ( t, done ) =>
+        {
+            const content = "a{background:url(cid:logo)}b{background:url('cid:logo@example.com')}";
+
+            inline.css( { fileContent: content, rebaseRelativeTo, strict: true }, ( err, result ) =>
+            {
+                assert.equal( globalThis.fetch.mock.callCount(), 0 );
+                testEquality( err, result, content, done );
+            } );
+        } );
+
         it( `should leave data uris as they are when rebasing to ${ rebaseRelativeTo }`, ( t, done ) =>
         {
             const content = 'a{background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E")}' +

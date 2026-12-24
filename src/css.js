@@ -69,10 +69,11 @@ export async function inlineCss( settings, load )
     return inline.applyEdits( content, await Promise.all( edits ) );
 }
 
-// Data URIs are already inlined, and url(#id) references an element in the document
+// Data URIs are already inlined, cid: references an email attachment, and
+// url(#id) references an element in the document
 function isFile( src )
 {
-    return !/^\s*(?:data:|#)/i.test( src );
+    return !/^\s*(?:data:|cid:|#)/i.test( src );
 }
 
 function rebase( content, rebaseRelativeTo )
