@@ -120,11 +120,6 @@ util.resolveUrl = function( base, src )
     return protocolRelative ? resolved.replace( /^https:/, "" ) : resolved;
 };
 
-util.isBase64Path = function( url )
-{
-    return /^'?data.*base64/.test( url );
-};
-
 util.getAttrs = function( tagMarkup, settings )
 {
     var tag = tagMarkup.match( /^<[^\W>]*/ );

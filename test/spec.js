@@ -837,6 +837,30 @@ describe( "css", function()
                 testEquality( err, result, content, done );
             } );
         } );
+
+        it( `should leave data uris as they are when rebasing to ${ rebaseRelativeTo }`, ( t, done ) =>
+        {
+            const content = 'a{background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E")}' +
+                "b{background:url(data:image/png;base64,AAAA)}";
+
+            inline.css( { fileContent: content, rebaseRelativeTo, strict: true }, ( err, result ) =>
+            {
+                assert.equal( globalThis.fetch.mock.callCount(), 0 );
+                testEquality( err, result, content, done );
+            } );
+        } );
+    } );
+
+    it( "should rebase files with data and base64 in their path", ( t, done ) =>
+    {
+        inline.css( {
+            fileContent: "a{background:url(data/base64.png)}",
+            rebaseRelativeTo: "css",
+            images: false
+        }, ( err, result ) =>
+        {
+            testEquality( err, result, 'a{background:url("css/data/base64.png")}', done );
+        } );
     } );
 } );
 
