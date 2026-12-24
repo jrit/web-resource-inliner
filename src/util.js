@@ -135,14 +135,14 @@ util.getAttrs = function( tagMarkup, settings )
         if( tag === "<script" || tag === "<img" )
         {
             return attrs
-                .replace( /(?<=[\s"'/])(src|language)=["'][^"']*["']/gi, "" )
+                .replace( /(?<=[\s"'/])(?:src|language)\s*=\s*(["'])[\s\S]*?\1/gi, "" )
                 // Other types, like module, change how the browser handles the script
-                .replace( /(?<=[\s"'/])type=["']((text|application)\/(x-)?(java|ecma)script)?["']/gi, "" )
+                .replace( /(?<=[\s"'/])type\s*=\s*(["'])((text|application)\/(x-)?(java|ecma)script)?\1/gi, "" )
                 .trim();
         }
         else if( tag === "<link" )
         {
-            return attrs.replace( /(?<=[\s"'/])(href|rel)=["'][^"']*["']/g, "" ).trim();
+            return attrs.replace( /(?<=[\s"'/])(?:href|rel)\s*=\s*(["'])[\s\S]*?\1/g, "" ).trim();
         }
     }
 };
