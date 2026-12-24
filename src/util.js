@@ -14,6 +14,7 @@ util.defaults = {
     scripts: true,
     links: true,
     strict: false,
+    silent: false,
     relativeTo: "",
     rebaseRelativeTo: "",
     inlineAttribute: "data-inline",
@@ -86,7 +87,7 @@ util.createLoader = function( settings )
                     {
                         if( err )
                         {
-                            return util.handleReplaceErr( err, src, settings.strict, ( err ) => err ? reject( err ) : resolve( null ) );
+                            return util.handleReplaceErr( err, src, settings, ( err ) => err ? reject( err ) : resolve( null ) );
                         }
                         resolve( content );
                     } );
@@ -301,15 +302,18 @@ util.srcIsCid = function( src )
     return src.match( /^cid:/ );
 };
 
-util.handleReplaceErr = function( err, src, strict, callback )
+util.handleReplaceErr = function( err, src, settings, callback )
 {
-    if( strict )
+    if( settings.strict )
     {
         return callback( err );
     }
     else
     {
-        console.warn( colors.yellow( "Not found, skipping: " + src ) );
+        if( !settings.silent )
+        {
+            console.warn( colors.yellow( "Not found, skipping: " + src ) );
+        }
         return callback( null );
     }
 };

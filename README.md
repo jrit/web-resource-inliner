@@ -93,6 +93,9 @@ Describes the path relationship between CSS content and the context it will be l
 #### `strict`, Boolean, default `false`
 When strict is `true`, a missing resource will cause the inliner to halt and return an error in the callback. The default behavior is to log a warning to the console and continue inlining with the available resources, which is more similar to how a web page behaves.
 
+#### `silent`, Boolean, default `false`
+When silent is `true`, no warnings are logged for missing resources. It has no effect on the errors returned when `strict` is `true`.
+
 #### `requestResource`, Function, default `undefined`
 Allows to adjust issued requests. E.g., add authentication tokens to requested URLs. The function is called with `{ uri, encoding, gzip }` object as its parameter. It can replace builtin [node-fetch](https://github.com/node-fetch/node-fetch) with your own solution.
 

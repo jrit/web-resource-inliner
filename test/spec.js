@@ -505,6 +505,26 @@ describe( "html", function()
         );
     } );
 
+    [ false, true ].forEach( ( silent ) =>
+    {
+        it( `should ${ silent ? "not " : "" }log warnings when silent is ${ silent }`, async ( t ) =>
+        {
+            const warn = t.mock.method( console, "warn", () => {} );
+            const fileContent = '<img src="missing.png"><script src="http://example.com/missing.js"></script>';
+
+            const { content } = await html( { fileContent, silent } );
+            await css( { fileContent: "a{background:url(missing.png)}", silent } );
+
+            assert.equal( content, fileContent );
+            assert.equal( warn.mock.callCount(), silent ? 0 : 3 );
+        } );
+    } );
+
+    it( "should return errors when both strict and silent are on", async () =>
+    {
+        await assert.rejects( html( { fileContent: '<img src="missing.png">', strict: true, silent: true } ), { code: "ENOENT" } );
+    } );
+
     it( "should properly escape regex vars before calling replace()", function( t, done )
     {
         inline.html( {
