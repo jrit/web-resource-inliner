@@ -824,6 +824,20 @@ describe( "css", function()
 
         inline.css( { fileContent: content }, ( err, result ) => testEquality( err, result, content, done ) );
     } );
+
+    [ "css", "http://example.com/css/style.css" ].forEach( ( rebaseRelativeTo ) =>
+    {
+        it( `should leave url(#id) as it is when rebasing to ${ rebaseRelativeTo }`, ( t, done ) =>
+        {
+            const content = "a{fill:url(#a)}b{mask:url( '#b' )}";
+
+            inline.css( { fileContent: content, rebaseRelativeTo, strict: true }, ( err, result ) =>
+            {
+                assert.equal( globalThis.fetch.mock.callCount(), 0 );
+                testEquality( err, result, content, done );
+            } );
+        } );
+    } );
 } );
 
 describe( "escaping", () =>
