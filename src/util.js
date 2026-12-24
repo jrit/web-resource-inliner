@@ -1,14 +1,12 @@
-"use strict";
+import path from "node:path";
+import fs from "node:fs";
+import colors from "ansi-colors";
+import mime from "mime";
+import validDataUrl from "valid-data-url";
 
-var path = require( "path" );
-var fs = require( "fs" );
-var colors = require( "ansi-colors" );
-var mime = require( 'mime' );
-var validDataUrl = require( "valid-data-url" );
+const util = {};
 
-var util = {};
-
-module.exports = util;
+export default util;
 
 util.defaults = {
     images: 8,
