@@ -19,8 +19,6 @@ export default function html( options, callback )
     {
         var args = this;
 
-        args.element = replaceInlineAttribute( args.element );
-
         inline.getTextReplacement( args.src, settings, function( err, content )
         {
             if( err )
@@ -58,8 +56,6 @@ export default function html( options, callback )
     var replaceLink = function( callback )
     {
         var args = this;
-
-        args.element = replaceInlineAttribute( args.element );
 
         inline.getTextReplacement( args.src, settings, function( err, content )
         {
@@ -112,8 +108,6 @@ export default function html( options, callback )
     {
         var args = this;
 
-        args.element = replaceInlineAttribute( args.element );
-
         inline.getFileReplacement( args.src, settings, function( err, datauriContent )
         {
             if( err )
@@ -134,8 +128,6 @@ export default function html( options, callback )
     var replaceSvg = function( callback )
     {
         var args = this;
-
-        args.element = replaceInlineAttribute( args.element );
 
         inline.getTextReplacement( args.src, settings, function( err, content )
         {
@@ -256,8 +248,6 @@ export default function html( options, callback )
         }
     }
 
-    result = replaceInlineAttribute( result );
-
     var promises = tasks.map( function( fn )
     {
         return new Promise( function( resolve, reject )
@@ -276,9 +266,9 @@ export default function html( options, callback )
     Promise.all( promises )
         .then( function()
         {
-            callback( null, result );
+            callback( null, replaceInlineAttribute( result ) );
         }, function( error )
         {
-            callback( error, result );
+            callback( error, replaceInlineAttribute( result ) );
         } );
 }
